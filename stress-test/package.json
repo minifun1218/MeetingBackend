@@ -1,0 +1,52 @@
+{
+  "name": "cgdi-meeting-stress-test",
+  "version": "1.0.0",
+  "description": "CGDI 会议系统压力测试工具套件",
+  "main": "run-stress-test.js",
+  "scripts": {
+    "test": "node run-stress-test.js",
+    "test:api": "node run-stress-test.js --api-only",
+    "test:websocket": "node run-stress-test.js --ws-only",
+    "test:jmeter": "node run-stress-test.js --jmeter-only",
+    "test:quick": "node run-stress-test.js --duration=60 --concurrency=20",
+    "test:heavy": "node run-stress-test.js --duration=600 --concurrency=100",
+    "prepare-data": "node utils/test-data-manager.js prepare",
+    "cleanup-data": "node utils/test-data-manager.js cleanup",
+    "validate-data": "node utils/test-data-manager.js validate",
+    "monitor": "node utils/system-monitor.js",
+    "websocket-test": "node websocket-stress-test.js",
+    "install-deps": "npm install",
+    "setup": "npm run install-deps && npm run prepare-data"
+  },
+  "keywords": [
+    "stress-test",
+    "load-test",
+    "performance",
+    "cgdi",
+    "meeting",
+    "websocket",
+    "api"
+  ],
+  "author": "CGDI Team",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.14.2",
+    "axios": "^1.6.0",
+    "mongodb": "^6.3.0",
+    "systeminformation": "^5.21.20"
+  },
+  "devDependencies": {
+    "artillery": "^2.0.0"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cgdi/meeting-stress-test.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cgdi/meeting-stress-test/issues"
+  },
+  "homepage": "https://github.com/cgdi/meeting-stress-test#readme"
+}

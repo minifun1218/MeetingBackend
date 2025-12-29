@@ -1,0 +1,179 @@
+config:
+  target: 'http://localhost:8080'
+  phases:
+    # 预热阶段 - 逐步增加负载
+    - duration: 30
+      arrivalRate: 5
+      name: "预热阶段"
+    # 正常负载测试
+    - duration: 120
+      arrivalRate: 20
+      name: "正常负载"
+    # 高负载测试
+    - duration: 60
+      arrivalRate: 50
+      name: "高负载"
+    # 峰值负载测试
+    - duration: 30
+      arrivalRate: 100
+      name: "峰值负载"
+  defaults:
+    headers:
+      Content-Type: 'application/json'
+      Accept: 'application/json'
+  processor: './processors/auth-processor.js'
+
+scenarios:
+  # 会议房间管理测试
+  - name: "会议房间生命周期测试"
+    weight: 40
+    flow:
+      # 创建会议房间
+      - post:
+          url: "/api/meetings/create"
+          json:
+            roomName: "stress-test-room-{{ $randomString() }}"
+            description: "压力测试会议房间"
+            maxParticipants: 50
+            recordingEnabled: true
+          capture:
+            - json: "$.data.roomName"
+              as: "roomName"
+            - json: "$.data.id"
+              as: "roomId"
+          expect:
+            - statusCode: 200
+            - hasProperty: "data.roomName"
+      
+      # 获取房间信息
+      - get:
+          url: "/api/meetings/{{ roomName }}"
+          expect:
+            - statusCode: 200
+            - hasProperty: "data.roomName"
+      
+      # 生成加入令牌
+      - post:
+          url: "/api/meetings/{{ roomName }}/join"
+          json:
+            userId: "user-{{ $randomString() }}"
+            userName: "测试用户-{{ $randomInt(1, 1000) }}"
+            role: "participant"
+          capture:
+            - json: "$.data.token"
+              as: "joinToken"
+          expect:
+            - statusCode: 200
+            - hasProperty: "data.token"
+      
+      # 获取活跃房间列表
+      - get:
+          url: "/api/meetings/rooms/active"
+          expect:
+            - statusCode: 200
+      
+      # 结束会议（模拟部分房间结束）
+      - post:
+          url: "/api/meetings/{{ roomName }}/end"
+          json:
+            userId: "admin-user"
+          ifTrue: "{{ $randomInt(1, 10) <= 3 }}"  # 30% 概率结束会议
+
+  # 聊天消息测试
+  - name: "聊天消息压力测试"
+    weight: 30
+    flow:
+      # 发送聊天消息
+      - post:
+          url: "/api/chat/send"
+          json:
+            roomName: "test-room-{{ $randomInt(1, 10) }}"
+            userId: "user-{{ $randomString() }}"
+            userName: "测试用户-{{ $randomInt(1, 100) }}"
+            content: "这是压力测试消息 {{ $randomString() }}"
+            messageType: "TEXT"
+          expect:
+            - statusCode: 200
+      
+      # 获取聊天历史
+      - get:
+          url: "/api/chat/history/test-room-{{ $randomInt(1, 10) }}?page=0&size=20"
+          expect:
+            - statusCode: 200
+
+  # 文件存储测试
+  - name: "文件存储压力测试"
+    weight: 20
+    flow:
+      # 生成文件上传 URL
+      - post:
+          url: "/api/files/upload-url"
+          json:
+            fileName: "test-file-{{ $randomString() }}.txt"
+            fileType: "text/plain"
+            fileSize: 1024
+          capture:
+            - json: "$.data.uploadUrl"
+              as: "uploadUrl"
+            - json: "$.data.fileKey"
+              as: "fileKey"
+          expect:
+            - statusCode: 200
+            - hasProperty: "data.uploadUrl"
+      
+      # 生成文件下载 URL
+      - post:
+          url: "/api/files/download-url"
+          json:
+            fileKey: "{{ fileKey }}"
+          expect:
+            - statusCode: 200
+            - hasProperty: "data.downloadUrl"
+      
+      # 检查文件是否存在
+      - get:
+          url: "/api/files/exists/{{ fileKey }}"
+          expect:
+            - statusCode: 200
+
+  # 录制管理测试
+  - name: "录制管理压力测试"
+    weight: 10
+    flow:
+      # 开始录制
+      - post:
+          url: "/api/recordings/start"
+          json:
+            roomName: "test-room-{{ $randomInt(1, 5) }}"
+            userId: "admin-user"
+            recordingType: "COMPOSITE"
+          capture:
+            - json: "$.data.egressId"
+              as: "egressId"
+          expect:
+            - statusCode: 200
+      
+      # 获取录制状态
+      - get:
+          url: "/api/recordings/status/{{ egressId }}"
+          expect:
+            - statusCode: 200
+      
+      # 停止录制（模拟部分录制停止）
+      - post:
+          url: "/api/recordings/stop"
+          json:
+            egressId: "{{ egressId }}"
+            userId: "admin-user"
+          ifTrue: "{{ $randomInt(1, 10) <= 4 }}"  # 40% 概率停止录制
+
+# 性能指标收集
+metrics:
+  - name: "response_time_p95"
+    unit: "ms"
+  - name: "response_time_p99"
+    unit: "ms"
+  - name: "errors_rate"
+    unit: "percent"
+  - name: "requests_per_second"
+    unit: "rps"

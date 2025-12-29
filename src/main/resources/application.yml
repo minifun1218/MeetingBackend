@@ -1,0 +1,134 @@
+spring:
+  application:
+    name: CGDIMeeting
+  
+  # 数据源配置
+  datasource:
+    url: jdbc:mysql://localhost:3306/cgdi_meeting?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    
+  # JPA配置
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+        format_sql: true
+        
+  # Redis配置
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: 
+      database: 0
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+    # MongoDB配置
+    mongodb:
+      uri: mongodb://localhost:27017/cgdi_meeting_chat
+
+      
+  # RabbitMQ配置
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: admin
+    password: Admin!123
+    virtual-host: /
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        retry:
+          enabled: true
+          max-attempts: 3
+
+# MinIO配置
+minio:
+  endpoint: http://localhost:9000
+  username: admin
+  password: admin123
+  bucket-name: recordings
+  secure: false
+  connect-timeout: 30
+  write-timeout: 60
+  read-timeout: 60
+  url-expiration: 7200  # URL过期时间（秒），默认2小时
+  path-prefix: meetings/recordings/
+  thumbnail-prefix: thumbnails
+  auto-create-bucket: true
+  region: us-east-1
+  max-file-size: 5368709120  # 最大文件大小（字节），默认5GB
+  allowed-content-types:
+    - video/mp4
+    - video/webm
+    - video/avi
+    - video/mov
+    - video/mkv
+    - audio/mp3
+    - audio/wav
+    - audio/aac
+    - audio/ogg
+
+
+        
+  # 文件上传配置
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 100MB
+      
+# 服务器配置
+server:
+  port: 8080
+  servlet:
+    context-path: /
+    
+# 日志配置
+logging:
+  level:
+    org.springframework: INFO
+    org.hibernate: INFO
+    com.cgdi: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/cgdi-meeting.log
+    
+# LiveKit配置
+livekit:
+  server-url: http://10.0.81.216:7880
+  api-key: APIGuwnsyPFX466
+  api-secret: HfNiEcn4mCYSEjYXqXb4fsMcp6qxZCu5tZZF2ff07F4D
+  token-ttl: 360000
+
+# 自定义配置
+cgdi:
+  meeting:
+    # 会议室配置
+    room:
+      max-capacity: 100
+      default-duration: 60
+    fronted:
+      port: 4200
+    # 文件存储路径
+    file:
+      upload-path: /uploads/
+      allowed-types: jpg,jpeg,png,gif,pdf,doc,docx,xls,xlsx,ppt,pptx
+    # 邮件通知配置
+    notification:
+      enabled: true
+      email:
+        from: noreply@cgdi.com
+        subject-prefix: "[CGDI会议系统]"
