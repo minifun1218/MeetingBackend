@@ -22,7 +22,7 @@ spring:
   # Redis配置
   data:
     redis:
-      host: localhost
+      host: 10.0.81.216
       port: 6379
       password: 
       database: 0
@@ -39,7 +39,7 @@ spring:
       
   # RabbitMQ配置
   rabbitmq:
-    host: localhost
+    host: 10.0.81.216
     port: 5672
     username: admin
     password: Admin!123
@@ -55,10 +55,10 @@ spring:
 
 # MinIO配置
 minio:
-  endpoint: http://localhost:9000
+  endpoint: http://10.0.81.216:9000
   username: admin
   password: admin123
-  bucket-name: recordings
+  bucket-name: livekit-recordings
   secure: false
   connect-timeout: 30
   write-timeout: 60

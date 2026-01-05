@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.cgdi.cgdimeeting.dto.ChatHistoryResponse;
 import org.cgdi.cgdimeeting.dto.SendMessageRequest;
+import org.cgdi.cgdimeeting.dto.SystemMessageRequest;
 import org.cgdi.cgdimeeting.service.ChatService;
 import org.cgdi.cgdimeeting.service.MessagePublishService;
 import org.springframework.http.ResponseEntity;
@@ -84,6 +85,39 @@ public class ChatController {
         } catch (Exception e) {
             log.error("获取聊天历史失败: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().body(null);
+        }
+    }
+
+    /**
+     * 发送系统消息（用于服务间通知）
+     */
+    @PostMapping("/messages/system")
+    public ResponseEntity<Map<String, Object>> sendSystemMessage(
+            @Valid @RequestBody SystemMessageRequest request,
+            @RequestHeader(value = "X-Source", required = false) String headerSource) {
+
+        if (headerSource != null && !headerSource.isEmpty()) {
+            request.setSource(headerSource);
+        }
+
+        log.info("收到系统消息请求: 房间={}, 来源={}", request.getRoomName(), request.getSource());
+
+        try {
+            chatService.sendSystemMessage(request);
+
+            Map<String, Object> resp = new HashMap<>();
+            resp.put("status", "success");
+            resp.put("message", "系统消息已广播");
+            resp.put("roomName", request.getRoomName());
+            resp.put("source", request.getSource());
+            resp.put("clientMessageId", request.getClientMessageId());
+            return ResponseEntity.ok(resp);
+        } catch (Exception e) {
+            log.error("发送系统消息失败: {}", e.getMessage(), e);
+            Map<String, Object> err = new HashMap<>();
+            err.put("status", "error");
+            err.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(err);
         }
     }
 

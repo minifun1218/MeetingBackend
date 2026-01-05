@@ -5,10 +5,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.NoHandlerFoundException;
 
 import javax.validation.ConstraintViolation;
 import javax.validation.ConstraintViolationException;
@@ -95,6 +97,35 @@ public class GlobalExceptionHandler {
 
         log.warn("约束违反异常: {}", errors);
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * 处理 HTTP 请求方法不支持异常
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleHttpRequestMethodNotSupported(
+            HttpRequestMethodNotSupportedException ex, WebRequest request) {
+
+        String path = request.getDescription(false).replace("uri=", "");
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now().toString());
+        response.put("status", HttpStatus.METHOD_NOT_ALLOWED.value());
+        response.put("error", "Method Not Allowed");
+        response.put("message", String.format(
+                "请求方法 '%s' 不支持，路径 '%s' 仅支持: %s",
+                ex.getMethod(),
+                path,
+                ex.getSupportedMethods() != null ? String.join(", ", ex.getSupportedMethods().toString()) : "未知方法"
+        ));
+        response.put("path", path);
+        response.put("requestedMethod", ex.getMethod());
+        response.put("supportedMethods", ex.getSupportedMethods());
+
+        log.warn("HTTP 请求方法不支持: 路径={}, 请求方法={}, 支持的方法={}",
+                path, ex.getMethod(), ex.getSupportedMethods());
+
+        return new ResponseEntity<>(response, HttpStatus.METHOD_NOT_ALLOWED);
     }
 
     /**

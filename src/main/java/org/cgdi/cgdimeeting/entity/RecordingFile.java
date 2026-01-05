@@ -29,7 +29,7 @@ public class RecordingFile {
     /**
      * 房间名称
      */
-    @Column(name = "room_name", nullable = false)
+    @Column(name = "room_name")
     private String roomName;
 
     /**

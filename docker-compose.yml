@@ -1,0 +1,84 @@
+name: livekit-stack
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - livekit-net
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: "admin"
+      RABBITMQ_DEFAULT_PASS: "Admin!123"
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - "D:/rabbitmq/data:/var/lib/rabbitmq"
+    networks:
+      - livekit-net
+
+  minio:
+    image: minio/minio:latest
+    container_name: minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: "admin"
+      MINIO_ROOT_PASSWORD: "admin123"
+    command: server /data --console-address ":9090"
+    ports:
+      - "9000:9000"
+      - "9090:9090"
+    volumes:
+      - "D:/minio/data:/data"
+      - "D:/minio/config:/root/.minio"
+    networks:
+      - livekit-net
+
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: livekit
+    restart: unless-stopped
+    command: ["--config", "/livekit.yaml", "--node-ip", "10.0.81.216"]
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      # 强烈建议映射一段 UDP 端口范围（否则经常出现“能连上但没声音/没画面/录制异常”等问题）
+      - "7882-7999:7882-7999/udp"
+    volumes:
+      - "C:/Users/Administrator/livekit.yaml:/livekit.yaml"
+    depends_on:
+      - redis
+    networks:
+      - livekit-net
+
+  livekit-egress:
+    image: livekit/egress:latest
+    container_name: livekit-egress
+    restart: unless-stopped
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      # egress 通过该环境变量读取 YAML 配置文件路径
+      EGRESS_CONFIG_FILE: "/out/egress.yaml"
+    volumes:
+      - "C:/Users/Administrator/egress.yaml:/out/egress.yaml"
+      # 若你之后要本地落盘，可用此目录（示例）
+      - "C:/Users/Administrator/recordings:/out/recordings"
+    depends_on:
+      - redis
+      - livekit
+    networks:
+      - livekit-net
+
+networks:
+  livekit-net:
+    driver: bridge
+

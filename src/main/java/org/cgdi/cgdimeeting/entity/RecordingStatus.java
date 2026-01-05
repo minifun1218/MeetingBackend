@@ -145,6 +145,7 @@ public class RecordingStatus {
     /**
      * 是否删除 (0: 未删除, 1: 已删除)
      */
+    @Builder.Default
     @Column(name = "is_deleted", nullable = false)
     private Integer isDeleted = 0;
 

@@ -38,7 +38,7 @@ public class RecordingEventListener {
     )
     @Transactional
     public void handleRecordingEvent(@Payload RecordingCompletedEvent event,
-                                     @Header Map<String, Object> headers) {
+                                     @org.springframework.messaging.handler.annotation.Headers Map<String, Object> headers) {
         try {
             String eventType = (String) headers.get("eventType");
             String egressId = (String) headers.get("egressId");
@@ -186,6 +186,49 @@ public class RecordingEventListener {
             log.info("处理通用录制事件: type={}, egressId={}",
                     event.getEventType(), event.getEgressId());
 
+            // 如果事件包含原始 webhook 数据，尝试解析并保存
+            if (event.getOriginalCallbackData() != null) {
+                try {
+                    org.cgdi.cgdimeeting.dto.LiveKitWebhookEvent webhookEvent =
+                        objectMapper.readValue(event.getOriginalCallbackData(),
+                            org.cgdi.cgdimeeting.dto.LiveKitWebhookEvent.class);
+
+                    // 转换为 RecordingCompletedEvent
+                    RecordingCompletedEvent convertedEvent = convertWebhookToEvent(webhookEvent);
+                    String eventType = convertedEvent.getEventType();
+
+                    log.info("解析后的事件类型: {}, status={}", eventType, convertedEvent.getStatus());
+
+                    // 根据事件类型处理
+                    if ("RECORDING_STARTED".equals(eventType)) {
+                        // 录制启动事件，只记录日志，不保存到数据库
+                        log.info("录制已启动: egressId={}, roomName={}",
+                            convertedEvent.getEgressId(), convertedEvent.getRoomName());
+                    } else if ("RECORDING_COMPLETED".equals(eventType)) {
+                        // 录制成功完成
+                        recordingService.saveRecordingFile(convertedEvent);
+                        log.info("录制成功完成并保存: egressId={}", convertedEvent.getEgressId());
+                    } else if ("RECORDING_FAILED".equals(eventType)) {
+                        // 录制失败
+                        recordingService.markRecordingFailed(
+                            convertedEvent.getEgressId(),
+                            convertedEvent.getErrorMessage()
+                        );
+                        log.warn("录制失败已记录: egressId={}, error={}",
+                            convertedEvent.getEgressId(), convertedEvent.getErrorMessage());
+                    } else {
+                        // 其他事件类型
+                        log.info("其他录制事件: type={}, egressId={}", eventType, convertedEvent.getEgressId());
+                    }
+
+                    log.info("通用录制事件已处理: egressId={}, eventType={}",
+                        convertedEvent.getEgressId(), eventType);
+                    return;
+                } catch (Exception parseError) {
+                    log.warn("解析原始 webhook 数据失败: {}", parseError.getMessage());
+                }
+            }
+
             // 记录事件日志
             recordingService.logRecordingEvent(event);
 
@@ -194,6 +237,51 @@ public class RecordingEventListener {
                     event.getEgressId(), e.getMessage(), e);
             throw e;
         }
+    }
+
+    /**
+     * 将 LiveKit Webhook 事件转换为 RecordingCompletedEvent
+     */
+    private RecordingCompletedEvent convertWebhookToEvent(org.cgdi.cgdimeeting.dto.LiveKitWebhookEvent webhookEvent) {
+        org.cgdi.cgdimeeting.dto.LiveKitWebhookEvent.EgressInfo egressInfo = webhookEvent.getEgressInfo();
+
+        if (egressInfo == null) {
+            log.warn("EgressInfo 为空，无法转换事件");
+            throw new IllegalArgumentException("EgressInfo 不能为空");
+        }
+
+        String egressId = egressInfo.getEgressId() != null ? egressInfo.getEgressId() : "unknown";
+        String roomName = egressInfo.getRoomName() != null ? egressInfo.getRoomName() : "unknown";
+        String status = egressInfo.getStatus() != null ? egressInfo.getStatus() : "UNKNOWN";
+
+        return RecordingCompletedEvent.builder()
+                .eventType(determineEventType(webhookEvent.getEvent(), status))
+                .egressId(egressId)
+                .roomName(roomName)
+                .status(status)
+                .errorMessage(egressInfo.getError())
+                .fileName(webhookEvent.getFileName())
+                .fileLocation(webhookEvent.getFileLocation())
+                .fileSize(webhookEvent.getFileSize())
+                .durationSeconds(webhookEvent.getDurationInSeconds())
+                .startedAt(webhookEvent.getFormattedStartedAt())
+                .endedAt(webhookEvent.getFormattedEndedAt())
+                .eventCreatedAt(java.time.LocalDateTime.now())
+                .build();
+    }
+
+    /**
+     * 根据事件和状态确定事件类型
+     */
+    private String determineEventType(String event, String status) {
+        if ("egress_ended".equals(event)) {
+            if ("EGRESS_COMPLETE".equals(status)) {
+                return "RECORDING_COMPLETED";
+            } else if ("EGRESS_FAILED".equals(status) || "EGRESS_ABORTED".equals(status)) {
+                return "RECORDING_FAILED";
+            }
+        }
+        return "RECORDING_GENERIC";
     }
 
     /**
@@ -233,7 +321,7 @@ public class RecordingEventListener {
      */
     @RabbitListener(queues = "recording.events.dlq")
     public void handleDeadLetterEvent(@Payload RecordingCompletedEvent event,
-                                      @Header Map<String, Object> headers) {
+                                      @org.springframework.messaging.handler.annotation.Headers Map<String, Object> headers) {
         try {
             log.error("处理死信队列录制事件: egressId={}, eventType={}, headers={}",
                     event.getEgressId(), event.getEventType(), headers);

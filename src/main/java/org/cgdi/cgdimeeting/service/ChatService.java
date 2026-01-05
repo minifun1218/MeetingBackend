@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.cgdi.cgdimeeting.dto.ChatHistoryResponse;
 import org.cgdi.cgdimeeting.dto.ChatMessageEvent;
 import org.cgdi.cgdimeeting.dto.SendMessageRequest;
+import org.cgdi.cgdimeeting.dto.SystemMessageRequest;
 import org.cgdi.cgdimeeting.entity.ChatMessage;
 import org.cgdi.cgdimeeting.repository.ChatMessageRepository;
 import org.springframework.data.domain.Page;
@@ -51,6 +52,23 @@ public class ChatService {
         messagePublishService.publishChatMessageEvent(event);
 
         log.debug("消息已发布到消息中间件: {}", event.getClientMessageId());
+    }
+
+    /**
+     * 发送系统消息
+     */
+    public void sendSystemMessage(SystemMessageRequest request) {
+        log.info("发送系统消息: 房间={}, 来源={}, 内容长度={}",
+                request.getRoomName(), request.getSource(), request.getContent().length());
+
+        ChatMessageEvent event = ChatMessageEvent.createSystemMessage(
+                request.getRoomName(),
+                request.getContent(),
+                request.getSource(),
+                request.getClientMessageId()
+        );
+
+        messagePublishService.publishChatMessageEvent(event);
     }
 
     /**

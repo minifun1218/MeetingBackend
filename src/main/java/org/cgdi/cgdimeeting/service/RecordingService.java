@@ -47,6 +47,7 @@ public class RecordingService {
     private final FileStorageService fileStorageService;
     private final MinioClient minioClient;
     private final MinioConfig.MinioProperties minioProperties;
+    private final LiveKitEgressService liveKitEgressService;
 
     /**
      * 保存录制文件信息
@@ -543,12 +544,23 @@ public class RecordingService {
             log.info("开始录制会议: roomName={}, userId={}, recordingName={}", roomName, userId, recordingName);
 
             // 验证参数
-            if (!StringUtils.hasText(roomName) || !StringUtils.hasText(userId) || !StringUtils.hasText(recordingName)) {
-                throw new IllegalArgumentException("房间名称、用户ID和录制名称不能为空");
+            if (!StringUtils.hasText(roomName) || !StringUtils.hasText(userId)) {
+                throw new IllegalArgumentException("房间名称和用户ID不能为空");
             }
 
-            // 生成录制ID
-            String recordingId = "rec_" + System.currentTimeMillis() + "_" + userId;
+            // 如果录制名称为空，生成默认名称
+            if (!StringUtils.hasText(recordingName)) {
+                recordingName = roomName + "_recording_" + System.currentTimeMillis();
+            }
+
+            // 调用 LiveKit Egress API 启动真实录制
+            String egressId = liveKitEgressService.startRoomRecording(
+                    roomName, recordingName, format, quality);
+
+            log.info("LiveKit 录制已启动: egressId={}, roomName={}", egressId, roomName);
+
+            // 生成录制ID（使用 egressId 作为主键）
+            String recordingId = egressId;
 
             // 创建录制信息
             RecordingInfo recordingInfo = RecordingInfo.builder()
@@ -559,8 +571,8 @@ public class RecordingService {
                     .status("recording")
                     .format(format != null ? format : "mp4")
                     .quality(quality != null ? quality : "720p")
-                    .minioBucket("recordings")
-                    .fileName(recordingName + "_" + System.currentTimeMillis() + "." + (format != null ? format : "mp4"))
+                    .minioBucket(minioProperties.getBucketName())
+                    .fileName(recordingName + "." + (format != null ? format : "mp4"))
                     .participants(1)
                     .startTime(LocalDateTime.now())
                     .build();
@@ -585,7 +597,7 @@ public class RecordingService {
 
             recordingStatusRepository.save(recordingStatus);
 
-            log.info("录制开始成功: recordingId={}", recordingId);
+            log.info("录制开始成功: recordingId={}, egressId={}", recordingId, egressId);
             return recordingInfo;
 
         } catch (Exception e) {
@@ -620,8 +632,28 @@ public class RecordingService {
                 throw new IllegalArgumentException("无权限停止此录制");
             }
 
+            // 调用 LiveKit Egress API 停止录制
+            String egressId = recordingId;  // recordingId 就是 egressId
+            livekit.LivekitEgress.EgressInfo egressInfo = liveKitEgressService.stopRecording(egressId);
+
+            log.info("LiveKit 录制已停止: egressId={}, status={}", egressId,
+                    egressInfo != null ? egressInfo.getStatus() : "unknown");
+
+            // 根据 LiveKit 返回的状态更新录制信息
+            String finalStatus = "stopped";
+            if (egressInfo != null) {
+                livekit.LivekitEgress.EgressStatus egressStatus = egressInfo.getStatus();
+                if (egressStatus == livekit.LivekitEgress.EgressStatus.EGRESS_ABORTED) {
+                    finalStatus = "aborted";
+                } else if (egressStatus == livekit.LivekitEgress.EgressStatus.EGRESS_FAILED) {
+                    finalStatus = "failed";
+                } else if (egressStatus == livekit.LivekitEgress.EgressStatus.EGRESS_COMPLETE) {
+                    finalStatus = "completed";
+                }
+            }
+
             // 更新录制信息
-            recordingInfo.setStatus("stopped");
+            recordingInfo.setStatus(finalStatus);
             recordingInfo.setEndTime(LocalDateTime.now());
             
             // 计算录制时长

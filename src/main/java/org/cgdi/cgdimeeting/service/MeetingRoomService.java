@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -153,6 +154,47 @@ public class MeetingRoomService {
         eventPublishService.publishEvent(event);
 
         log.info("成功结束会议房间: {}", roomName);
+    }
+
+    /**
+     * 删除会议房间
+     */
+    @Transactional
+    public void deleteRoom(String roomIdentifier, String userId) {
+        log.info("删除会议房间: {}, 操作者: {}", roomIdentifier, userId);
+
+        MeetingRoom room = findRoomByIdentifier(roomIdentifier)
+                .orElseThrow(() -> new RuntimeException("会议房间不存在: " + roomIdentifier));
+
+        if (!room.getCreatedBy().equals(userId)) {
+            throw new RuntimeException("只有房间创建者可以删除会议");
+        }
+
+        meetingRoomRepository.delete(room);
+
+        MeetingEvent event = new MeetingEvent("ROOM_DELETED", room.getRoomName(), userId);
+        eventPublishService.publishEvent(event);
+
+        log.info("成功删除会议房间: {}", room.getRoomName());
+    }
+
+    private Optional<MeetingRoom> findRoomByIdentifier(String roomIdentifier) {
+        if (!StringUtils.hasText(roomIdentifier)) {
+            return Optional.empty();
+        }
+
+        Optional<MeetingRoom> roomOpt = Optional.empty();
+        try {
+            Long id = Long.parseLong(roomIdentifier);
+            roomOpt = meetingRoomRepository.findById(id);
+        } catch (NumberFormatException ignored) {
+        }
+
+        if (!roomOpt.isPresent()) {
+            roomOpt = meetingRoomRepository.findByRoomName(roomIdentifier);
+        }
+
+        return roomOpt;
     }
 
     /**

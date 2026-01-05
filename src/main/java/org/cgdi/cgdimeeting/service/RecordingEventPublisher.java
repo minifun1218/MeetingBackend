@@ -1,5 +1,6 @@
 package org.cgdi.cgdimeeting.service;
 
+import org.cgdi.cgdimeeting.config.RabbitConfig;
 import org.cgdi.cgdimeeting.dto.RecordingCompletedEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,7 +22,7 @@ public class RecordingEventPublisher {
     private final RabbitTemplate rabbitTemplate;
     private final ObjectMapper objectMapper;
 
-    private static final String EXCHANGE_NAME = "recording.events";
+    private static final String EXCHANGE_NAME = RabbitConfig.RECORDING_EXCHANGE;
     private static final String ROUTING_KEY_COMPLETED = "recording.completed";
     private static final String ROUTING_KEY_FAILED = "recording.failed";
     private static final String ROUTING_KEY_STATUS_UPDATE = "recording.status.update";
@@ -152,9 +153,26 @@ public class RecordingEventPublisher {
             log.info("发布通用录制事件: type={}, egressId={}, roomName={}",
                     eventType, egressId, roomName);
 
+            // 如果 eventData 是字符串（原始 webhook JSON），创建包装事件
+            RecordingCompletedEvent event;
+            if (eventData instanceof String) {
+                event = RecordingCompletedEvent.builder()
+                        .eventType(eventType)
+                        .egressId(egressId)
+                        .roomName(roomName)
+                        .originalCallbackData((String) eventData)
+                        .eventCreatedAt(java.time.LocalDateTime.now())
+                        .build();
+            } else if (eventData instanceof RecordingCompletedEvent) {
+                event = (RecordingCompletedEvent) eventData;
+            } else {
+                log.warn("未知的事件数据类型: {}", eventData.getClass().getName());
+                return;
+            }
+
             // 发送消息到RabbitMQ
             String routingKey = determineRoutingKey(eventType);
-            rabbitTemplate.convertAndSend(EXCHANGE_NAME, routingKey, eventData, message -> {
+            rabbitTemplate.convertAndSend(EXCHANGE_NAME, routingKey, event, message -> {
                 MessageProperties properties = message.getMessageProperties();
                 properties.setHeader("eventType", eventType);
                 properties.setHeader("egressId", egressId);
@@ -162,6 +180,8 @@ public class RecordingEventPublisher {
                 properties.setHeader("timestamp", System.currentTimeMillis());
                 return message;
             });
+
+            log.info("通用录制事件发布成功: type={}, egressId={}", eventType, egressId);
 
         } catch (Exception e) {
             log.error("发布通用录制事件异常: type={}, egressId={}, error={}",

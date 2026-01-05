@@ -32,6 +32,7 @@ public class RabbitConfig {
 
     // 路由键
     public static final String RECORDING_EVENTS_ROUTING_KEY = "recording.events";
+    public static final String RECORDING_EVENTS_ROUTING_PATTERN = "recording.#";
     public static final String RECORDING_EVENTS_JSON_ROUTING_KEY = "recording.events.json";
     public static final String RECORDING_EVENTS_BATCH_ROUTING_KEY = "recording.events.batch";
     public static final String CHAT_MESSAGE_ROUTING_KEY = "chat.message.*";
@@ -153,7 +154,7 @@ public class RabbitConfig {
     public Binding recordingEventsBinding() {
         return BindingBuilder.bind(recordingEventsQueue())
                 .to(recordingExchange())
-                .with(RECORDING_EVENTS_ROUTING_KEY);
+                .with(RECORDING_EVENTS_ROUTING_PATTERN);
     }
 
     /**

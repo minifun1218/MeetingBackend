@@ -1,8 +1,6 @@
 package org.cgdi.cgdimeeting.controller;
 
-import org.cgdi.cgdimeeting.dto.RecordingDownloadResponse;
-import org.cgdi.cgdimeeting.dto.RecordingFileListResponse;
-import org.cgdi.cgdimeeting.dto.RecordingFileResponse;
+import org.cgdi.cgdimeeting.dto.*;
 import org.cgdi.cgdimeeting.entity.RecordingInfo;
 import org.cgdi.cgdimeeting.entity.RecordingStatus;
 import org.cgdi.cgdimeeting.service.RecordingService;
@@ -12,7 +10,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.util.StringUtils;
 
+import javax.validation.Valid;
 import javax.validation.constraints.Min;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
@@ -255,18 +255,20 @@ public class RecordingController {
      */
     @PostMapping("/start")
     public ResponseEntity<Map<String, Object>> startRecording(
-            @RequestParam @NotBlank(message = "房间名不能为空") String roomName,
-            @RequestParam @NotBlank(message = "用户ID不能为空") String userId,
-            @RequestParam(required = false) String recordingName,
-            @RequestParam(defaultValue = "mp4") String format,
-            @RequestParam(defaultValue = "720p") String quality) {
+            @Valid @RequestBody StartRecordingRequest request) {
 
         try {
-            log.info("开始录制会议: roomName={}, userId={}, recordingName={}, format={}, quality={}", 
-                    roomName, userId, recordingName, format, quality);
+            log.info("开始录制会议: roomName={}, userId={}, recordingName={}, format={}, quality={}",
+                    request.getRoomName(), request.getUserId(), request.getRecordingName(),
+                    request.getFormat(), request.getQuality());
 
             // 调用录制服务开始录制
-            RecordingInfo recordingInfo = recordingService.startRecording(roomName, userId, recordingName, format, quality);
+            RecordingInfo recordingInfo = recordingService.startRecording(
+                    request.getRoomName(),
+                    request.getUserId(),
+                    request.getRecordingName(),
+                    request.getFormat(),
+                    request.getQuality());
             
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -281,30 +283,30 @@ public class RecordingController {
             response.put("userId", recordingInfo.getCreatedBy());
             response.put("timestamp", LocalDateTime.now());
             
-            log.info("录制开始成功: recordingId={}, roomName={}", recordingInfo.getRecordingId(), roomName);
+            log.info("录制开始成功: recordingId={}, roomName={}", recordingInfo.getRecordingId(), request.getRoomName());
             return ResponseEntity.ok(response);
-            
+
         } catch (IllegalArgumentException e) {
-            log.warn("开始录制参数错误: roomName={}, userId={}, error={}", roomName, userId, e.getMessage());
-            
+            log.warn("开始录制参数错误: roomName={}, userId={}, error={}", request.getRoomName(), request.getUserId(), e.getMessage());
+
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("success", false);
             errorResponse.put("message", "参数错误: " + e.getMessage());
-            errorResponse.put("roomName", roomName);
-            errorResponse.put("userId", userId);
+            errorResponse.put("roomName", request.getRoomName());
+            errorResponse.put("userId", request.getUserId());
             errorResponse.put("timestamp", LocalDateTime.now());
-            
+
             return ResponseEntity.badRequest().body(errorResponse);
         } catch (Exception e) {
-            log.error("开始录制失败: roomName={}, userId={}, error={}", roomName, userId, e.getMessage(), e);
-            
+            log.error("开始录制失败: roomName={}, userId={}, error={}", request.getRoomName(), request.getUserId(), e.getMessage(), e);
+
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("success", false);
             errorResponse.put("message", "开始录制失败: " + e.getMessage());
-            errorResponse.put("roomName", roomName);
-            errorResponse.put("userId", userId);
+            errorResponse.put("roomName", request.getRoomName());
+            errorResponse.put("userId", request.getUserId());
             errorResponse.put("timestamp", LocalDateTime.now());
-            
+
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
     }
@@ -314,8 +316,24 @@ public class RecordingController {
      */
     @PostMapping("/stop")
     public ResponseEntity<Map<String, Object>> stopRecording(
-            @RequestParam @NotBlank(message = "录制ID不能为空") String recordingId,
-            @RequestParam @NotBlank(message = "用户ID不能为空") String userId) {
+            @RequestBody(required = false) StopRecordingRequest request,
+            @RequestParam(value = "recordingId", required = false) String recordingIdParam,
+            @RequestParam(value = "userId", required = false) String userIdParam,
+            @RequestHeader(value = "X-Recording-ID", required = false) String recordingIdHeader,
+            @RequestHeader(value = "X-User-ID", required = false) String userIdHeader) {
+
+        String recordingId = resolveIdentifier(recordingIdHeader,
+                request != null ? request.getRecordingId() : null,
+                recordingIdParam);
+        String userId = resolveIdentifier(userIdHeader,
+                request != null ? request.getUserId() : null,
+                userIdParam);
+
+        if (!StringUtils.hasText(recordingId) || !StringUtils.hasText(userId)) {
+            Map<String, Object> errorResponse = buildCommandError("录制ID和用户ID不能为空", recordingId, userId);
+            log.warn("停止录制参数缺失: recordingId={}, userId={}", recordingId, userId);
+            return ResponseEntity.badRequest().body(errorResponse);
+        }
 
         try {
             log.info("停止录制会议: recordingId={}, userId={}", recordingId, userId);
@@ -337,28 +355,18 @@ public class RecordingController {
             
             log.info("录制停止成功: recordingId={}, userId={}", recordingId, userId);
             return ResponseEntity.ok(response);
-            
+
         } catch (IllegalArgumentException e) {
             log.warn("停止录制参数错误: recordingId={}, userId={}, error={}", recordingId, userId, e.getMessage());
-            
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("success", false);
-            errorResponse.put("message", "参数错误: " + e.getMessage());
-            errorResponse.put("recordingId", recordingId);
-            errorResponse.put("userId", userId);
-            errorResponse.put("timestamp", LocalDateTime.now());
-            
+
+            Map<String, Object> errorResponse = buildCommandError("参数错误: " + e.getMessage(), recordingId, userId);
+
             return ResponseEntity.badRequest().body(errorResponse);
         } catch (Exception e) {
             log.error("停止录制失败: recordingId={}, userId={}, error={}", recordingId, userId, e.getMessage(), e);
-            
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("success", false);
-            errorResponse.put("message", "停止录制失败: " + e.getMessage());
-            errorResponse.put("recordingId", recordingId);
-            errorResponse.put("userId", userId);
-            errorResponse.put("timestamp", LocalDateTime.now());
-            
+
+            Map<String, Object> errorResponse = buildCommandError("停止录制失败: " + e.getMessage(), recordingId, userId);
+
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
     }
@@ -368,8 +376,24 @@ public class RecordingController {
      */
     @PostMapping("/pause")
     public ResponseEntity<Map<String, Object>> pauseRecording(
-            @RequestParam @NotBlank(message = "录制ID不能为空") String recordingId,
-            @RequestParam @NotBlank(message = "用户ID不能为空") String userId) {
+            @RequestBody(required = false) PauseRecordingRequest request,
+            @RequestParam(value = "recordingId", required = false) String recordingIdParam,
+            @RequestParam(value = "userId", required = false) String userIdParam,
+            @RequestHeader(value = "X-Recording-ID", required = false) String recordingIdHeader,
+            @RequestHeader(value = "X-User-ID", required = false) String userIdHeader) {
+
+        String recordingId = resolveIdentifier(recordingIdHeader,
+                request != null ? request.getRecordingId() : null,
+                recordingIdParam);
+        String userId = resolveIdentifier(userIdHeader,
+                request != null ? request.getUserId() : null,
+                userIdParam);
+
+        if (!StringUtils.hasText(recordingId) || !StringUtils.hasText(userId)) {
+            Map<String, Object> errorResponse = buildCommandError("录制ID和用户ID不能为空", recordingId, userId);
+            log.warn("暂停录制参数缺失: recordingId={}, userId={}", recordingId, userId);
+            return ResponseEntity.badRequest().body(errorResponse);
+        }
 
         try {
             log.info("暂停录制会议: recordingId={}, userId={}", recordingId, userId);
@@ -389,28 +413,16 @@ public class RecordingController {
             
             log.info("录制暂停成功: recordingId={}, userId={}", recordingId, userId);
             return ResponseEntity.ok(response);
-            
+
         } catch (IllegalArgumentException e) {
             log.warn("暂停录制参数错误: recordingId={}, userId={}, error={}", recordingId, userId, e.getMessage());
-            
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("success", false);
-            errorResponse.put("message", "参数错误: " + e.getMessage());
-            errorResponse.put("recordingId", recordingId);
-            errorResponse.put("userId", userId);
-            errorResponse.put("timestamp", LocalDateTime.now());
-            
+
+            Map<String, Object> errorResponse = buildCommandError("参数错误: " + e.getMessage(), recordingId, userId);
             return ResponseEntity.badRequest().body(errorResponse);
         } catch (Exception e) {
             log.error("暂停录制失败: recordingId={}, userId={}, error={}", recordingId, userId, e.getMessage(), e);
-            
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("success", false);
-            errorResponse.put("message", "暂停录制失败: " + e.getMessage());
-            errorResponse.put("recordingId", recordingId);
-            errorResponse.put("userId", userId);
-            errorResponse.put("timestamp", LocalDateTime.now());
-            
+
+            Map<String, Object> errorResponse = buildCommandError("暂停录制失败: " + e.getMessage(), recordingId, userId);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
     }
@@ -420,8 +432,24 @@ public class RecordingController {
      */
     @PostMapping("/resume")
     public ResponseEntity<Map<String, Object>> resumeRecording(
-            @RequestParam @NotBlank(message = "录制ID不能为空") String recordingId,
-            @RequestParam @NotBlank(message = "用户ID不能为空") String userId) {
+            @RequestBody(required = false) ResumeRecordingRequest request,
+            @RequestParam(value = "recordingId", required = false) String recordingIdParam,
+            @RequestParam(value = "userId", required = false) String userIdParam,
+            @RequestHeader(value = "X-Recording-ID", required = false) String recordingIdHeader,
+            @RequestHeader(value = "X-User-ID", required = false) String userIdHeader) {
+
+        String recordingId = resolveIdentifier(recordingIdHeader,
+                request != null ? request.getRecordingId() : null,
+                recordingIdParam);
+        String userId = resolveIdentifier(userIdHeader,
+                request != null ? request.getUserId() : null,
+                userIdParam);
+
+        if (!StringUtils.hasText(recordingId) || !StringUtils.hasText(userId)) {
+            Map<String, Object> errorResponse = buildCommandError("录制ID和用户ID不能为空", recordingId, userId);
+            log.warn("继续录制参数缺失: recordingId={}, userId={}", recordingId, userId);
+            return ResponseEntity.badRequest().body(errorResponse);
+        }
 
         try {
             log.info("继续录制会议: recordingId={}, userId={}", recordingId, userId);
@@ -441,28 +469,16 @@ public class RecordingController {
             
             log.info("录制继续成功: recordingId={}, userId={}", recordingId, userId);
             return ResponseEntity.ok(response);
-            
+
         } catch (IllegalArgumentException e) {
             log.warn("继续录制参数错误: recordingId={}, userId={}, error={}", recordingId, userId, e.getMessage());
-            
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("success", false);
-            errorResponse.put("message", "参数错误: " + e.getMessage());
-            errorResponse.put("recordingId", recordingId);
-            errorResponse.put("userId", userId);
-            errorResponse.put("timestamp", LocalDateTime.now());
-            
+
+            Map<String, Object> errorResponse = buildCommandError("参数错误: " + e.getMessage(), recordingId, userId);
             return ResponseEntity.badRequest().body(errorResponse);
         } catch (Exception e) {
             log.error("继续录制失败: recordingId={}, userId={}, error={}", recordingId, userId, e.getMessage(), e);
-            
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("success", false);
-            errorResponse.put("message", "继续录制失败: " + e.getMessage());
-            errorResponse.put("recordingId", recordingId);
-            errorResponse.put("userId", userId);
-            errorResponse.put("timestamp", LocalDateTime.now());
-            
+
+            Map<String, Object> errorResponse = buildCommandError("继续录制失败: " + e.getMessage(), recordingId, userId);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
     }
@@ -648,5 +664,29 @@ public class RecordingController {
         resp.put("timestamp", LocalDateTime.now());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(resp);
     }
-}
 
+    /**
+     * 解析用户输入的录制操作参数
+     */
+    private String resolveIdentifier(String... candidates) {
+        if (candidates == null) {
+            return null;
+        }
+        for (String candidate : candidates) {
+            if (StringUtils.hasText(candidate)) {
+                return candidate.trim();
+            }
+        }
+        return null;
+    }
+
+    private Map<String, Object> buildCommandError(String message, String recordingId, String userId) {
+        Map<String, Object> errorResponse = new HashMap<>();
+        errorResponse.put("success", false);
+        errorResponse.put("message", message);
+        errorResponse.put("recordingId", recordingId);
+        errorResponse.put("userId", userId);
+        errorResponse.put("timestamp", LocalDateTime.now());
+        return errorResponse;
+    }
+}

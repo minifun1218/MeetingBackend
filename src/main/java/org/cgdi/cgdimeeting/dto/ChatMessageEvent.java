@@ -43,6 +43,22 @@ public class ChatMessageEvent {
     }
 
     /**
+     * 创建系统消息事件
+     */
+    public static ChatMessageEvent createSystemMessage(String roomName, String content, String source, String clientMessageId) {
+        ChatMessageEvent event = new ChatMessageEvent();
+        event.setEventType("SYSTEM_MESSAGE");
+        event.setRoomName(roomName);
+        event.setUserId(source != null ? source : "system");
+        event.setUserName(source != null ? source : "System");
+        event.setContent(content);
+        event.setMessageType("SYSTEM");
+        event.setTimestamp(LocalDateTime.now());
+        event.setClientMessageId(clientMessageId);
+        return event;
+    }
+
+    /**
      * 创建用户加入事件
      */
     public static ChatMessageEvent createUserJoinedEvent(String roomName, String userId, String userName) {

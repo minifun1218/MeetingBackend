@@ -34,8 +34,9 @@ public class LiveKitWebhookEvent {
 
     /**
      * Egress 信息（录制相关）
+     * LiveKit 发送的是驼峰命名 egressInfo
      */
-    @JsonProperty("egress_info")
+    @JsonProperty("egressInfo")
     private EgressInfo egressInfo;
 
     /**
@@ -94,37 +95,37 @@ public class LiveKitWebhookEvent {
     @AllArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class EgressInfo {
-        @JsonProperty("egress_id")
+        @JsonProperty("egressId")
         private String egressId;
 
-        @JsonProperty("room_id")
+        @JsonProperty("roomId")
         private String roomId;
 
-        @JsonProperty("room_name")
+        @JsonProperty("roomName")
         private String roomName;
 
         @JsonProperty("status")
         private String status;
 
-        @JsonProperty("started_at")
+        @JsonProperty("startedAt")
         private Long startedAt;
 
-        @JsonProperty("ended_at")
+        @JsonProperty("endedAt")
         private Long endedAt;
 
-        @JsonProperty("updated_at")
+        @JsonProperty("updatedAt")
         private Long updatedAt;
 
         @JsonProperty("error")
         private String error;
 
-        @JsonProperty("file_results")
+        @JsonProperty("fileResults")
         private FileResult[] fileResults;
 
-        @JsonProperty("stream_results")
+        @JsonProperty("streamResults")
         private StreamResult[] streamResults;
 
-        @JsonProperty("segment_results")
+        @JsonProperty("segmentResults")
         private SegmentResult[] segmentResults;
     }
 
@@ -139,10 +140,10 @@ public class LiveKitWebhookEvent {
         @JsonProperty("filename")
         private String filename;
 
-        @JsonProperty("started_at")
+        @JsonProperty("startedAt")
         private Long startedAt;
 
-        @JsonProperty("ended_at")
+        @JsonProperty("endedAt")
         private Long endedAt;
 
         @JsonProperty("duration")
@@ -154,7 +155,7 @@ public class LiveKitWebhookEvent {
         @JsonProperty("location")
         private String location;
 
-        @JsonProperty("download_url")
+        @JsonProperty("downloadUrl")
         private String downloadUrl;
     }
 
@@ -169,10 +170,10 @@ public class LiveKitWebhookEvent {
         @JsonProperty("url")
         private String url;
 
-        @JsonProperty("started_at")
+        @JsonProperty("startedAt")
         private Long startedAt;
 
-        @JsonProperty("ended_at")
+        @JsonProperty("endedAt")
         private Long endedAt;
 
         @JsonProperty("duration")
@@ -190,13 +191,13 @@ public class LiveKitWebhookEvent {
     @AllArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SegmentResult {
-        @JsonProperty("playlist_location")
+        @JsonProperty("playlistLocation")
         private String playlistLocation;
 
-        @JsonProperty("started_at")
+        @JsonProperty("startedAt")
         private Long startedAt;
 
-        @JsonProperty("ended_at")
+        @JsonProperty("endedAt")
         private Long endedAt;
 
         @JsonProperty("duration")

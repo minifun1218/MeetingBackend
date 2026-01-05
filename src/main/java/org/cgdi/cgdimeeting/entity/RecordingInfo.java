@@ -138,6 +138,7 @@ public class RecordingInfo {
     /**
      * 删除状态 (0: 未删除, 1: 已删除)
      */
+    @Builder.Default
     @Column(name = "is_deleted", nullable = false)
     private Integer isDeleted = 0;
 
@@ -156,12 +157,14 @@ public class RecordingInfo {
     /**
      * 当前录制时长（秒）
      */
+    @Builder.Default
     @Column(name = "current_duration")
     private Long currentDuration = 0L;
 
     /**
      * 总暂停时长（秒）
      */
+    @Builder.Default
     @Column(name = "total_pause_duration")
     private Long totalPauseDuration = 0L;
 

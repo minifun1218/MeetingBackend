@@ -120,6 +120,35 @@ public class MeetingController {
     }
 
     /**
+     * 删除会议房间
+     */
+    @DeleteMapping("/rooms/{roomIdentifier}")
+    public ResponseEntity<Map<String, String>> deleteRoom(
+            @PathVariable String roomIdentifier,
+            @RequestHeader(value = "X-User-ID") String userId) {
+
+        log.info("删除会议房间: {}, 用户: {}", roomIdentifier, userId);
+        Map<String, String> response = new HashMap<>();
+
+        try {
+            meetingRoomService.deleteRoom(roomIdentifier, userId);
+            response.put("message", "会议房间已删除");
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            response.put("error", e.getMessage());
+            HttpStatus status = e.getMessage() != null && e.getMessage().contains("不存在")
+                    ? HttpStatus.NOT_FOUND
+                    : HttpStatus.BAD_REQUEST;
+            log.error("删除会议房间失败: {}", e.getMessage(), e);
+            return ResponseEntity.status(status).body(response);
+        } catch (Exception e) {
+            response.put("error", "系统内部错误，请稍后再试");
+            log.error("删除会议房间发生未知错误: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
      * 获取用户的会议房间列表
      */
     @GetMapping("/rooms/my")
