@@ -47,6 +47,11 @@ public interface RecordingFileRepository extends JpaRepository<RecordingFile, Lo
     List<RecordingFile> findByStatus(RecordingFile.RecordingStatus status);
 
     /**
+     * 根据状态分页查找录制文件列表
+     */
+    Page<RecordingFile> findByStatusOrderByCreatedAtDesc(RecordingFile.RecordingStatus status, Pageable pageable);
+
+    /**
      * 根据状态和时间范围查找录制文件
      */
     List<RecordingFile> findByStatusAndCreatedAtBetween(

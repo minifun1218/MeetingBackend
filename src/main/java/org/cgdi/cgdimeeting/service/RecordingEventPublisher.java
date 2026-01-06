@@ -156,12 +156,16 @@ public class RecordingEventPublisher {
             // 如果 eventData 是字符串（原始 webhook JSON），创建包装事件
             RecordingCompletedEvent event;
             if (eventData instanceof String) {
+                // 根据事件类型判断录制是否成功
+                boolean isSuccessful = "RECORDING_COMPLETED".equals(eventType);
+
                 event = RecordingCompletedEvent.builder()
                         .eventType(eventType)
                         .egressId(egressId)
                         .roomName(roomName)
                         .originalCallbackData((String) eventData)
                         .eventCreatedAt(java.time.LocalDateTime.now())
+                        .isRecordingSuccessful(isSuccessful)
                         .build();
             } else if (eventData instanceof RecordingCompletedEvent) {
                 event = (RecordingCompletedEvent) eventData;

@@ -52,6 +52,10 @@ public class LiveKitEgressService {
             // 检查房间是否存在以及是否有参与者
             validateRoomForRecording(roomName);
 
+            // 等待媒体流稳定（给 LiveKit 一些时间来建立媒体连接）
+            log.info("等待媒体流稳定...");
+            Thread.sleep(2000); // 等待2秒让媒体流完全建立
+
             // 创建 Egress 客户端
             EgressServiceClient egressClient = createEgressClient();
 
@@ -82,23 +86,14 @@ public class LiveKitEgressService {
                     .setS3(s3Upload)
                     .build();
 
-            // 构建录制请求 - 使用 RoomComposite 并添加更多配置
-            LivekitEgress.RoomCompositeEgressRequest.Builder requestBuilder =
-                    LivekitEgress.RoomCompositeEgressRequest.newBuilder()
-                    .setRoomName(roomName)
-                    .setLayout("grid")  // 网格布局
-                    .setAudioOnly(false)
-                    .setVideoOnly(false)
-                    .setFile(fileOutput);
-
-            LivekitEgress.RoomCompositeEgressRequest request = requestBuilder.build();
-
             log.info("发送 LiveKit Egress 请求: roomName={}, filePath={}, fileType={}, layout=grid",
                     roomName, filePath, getFileType(format));
 
-            // 发送请求
+            // 发送请求 - 使用正确的方法签名
             Response<LivekitEgress.EgressInfo> response = egressClient.startRoomCompositeEgress(
-                    request
+                    roomName,           // roomName
+                    fileOutput,         // EncodedFileOutput
+                    "grid"              // layout (网格布局)
             ).execute();
 
             if (!response.isSuccessful()) {
@@ -198,13 +193,15 @@ public class LiveKitEgressService {
 
     /**
      * 验证房间是否可以开始录制
+     * 注意：跳过严格验证，允许在房间存在时直接开始录制
+     * LiveKit Egress 会自动等待参与者发布流
      */
     private void validateRoomForRecording(String roomName) {
         try {
             io.livekit.server.RoomServiceClient roomClient =
                 io.livekit.server.RoomServiceClient.create(serverUrl, apiKey, apiSecret);
 
-            // 获取房间列表
+            // 获取房间列表，验证房间存在
             Response<java.util.List<livekit.LivekitModels.Room>> response =
                 roomClient.listRooms(java.util.Collections.singletonList(roomName)).execute();
 
@@ -213,15 +210,43 @@ public class LiveKitEgressService {
             }
 
             livekit.LivekitModels.Room room = response.body().get(0);
-            int numParticipants = room.getNumParticipants();
+            log.info("房间验证: roomName={}, roomSid={}", roomName, room.getSid());
 
-            log.info("房间验证: roomName={}, numParticipants={}", roomName, numParticipants);
+            // 直接通过 listParticipants 获取实时参与者列表
+            Response<java.util.List<livekit.LivekitModels.ParticipantInfo>> participantsResponse =
+                roomClient.listParticipants(roomName).execute();
 
-            if (numParticipants == 0) {
-                throw new RuntimeException("房间中没有参与者，无法开始录制。请确保至少有一个参与者加入房间并发布音视频流后再开始录制。");
+            int actualParticipants = 0;
+            boolean hasPublisher = false;
+
+            if (participantsResponse.isSuccessful() && participantsResponse.body() != null) {
+                actualParticipants = participantsResponse.body().size();
+
+                for (livekit.LivekitModels.ParticipantInfo participant : participantsResponse.body()) {
+                    log.info("参与者: identity={}, state={}, tracks={}",
+                        participant.getIdentity(), participant.getState(),
+                        participant.getTracksList().size());
+
+                    // 检查参与者是否发布了音频或视频轨道
+                    if (!participant.getTracksList().isEmpty()) {
+                        for (livekit.LivekitModels.TrackInfo track : participant.getTracksList()) {
+                            if (track.getType() == livekit.LivekitModels.TrackType.AUDIO ||
+                                track.getType() == livekit.LivekitModels.TrackType.VIDEO) {
+                                hasPublisher = true;
+                                log.info("发现活跃发布者: participant={}, trackType={}",
+                                    participant.getIdentity(), track.getType());
+                            }
+                        }
+                    }
+                }
             }
 
-            log.info("房间验证通过: roomName={}, 参与者数量={}", roomName, numParticipants);
+            log.info("房间验证结果: roomName={}, 实际参与者={}, 有发布者={}",
+                roomName, actualParticipants, hasPublisher);
+
+            // 只要房间存在就允许录制，LiveKit Egress 会自动处理
+            // 即使暂时没有参与者或发布者，录制也会等待
+            log.info("房间验证通过: roomName={}", roomName);
 
         } catch (Exception e) {
             log.error("验证房间失败: roomName={}, error={}", roomName, e.getMessage(), e);

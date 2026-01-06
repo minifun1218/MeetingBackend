@@ -340,6 +340,44 @@ public class RecordingService {
     }
 
     /**
+     * 根据状态查询录制文件
+     */
+    public RecordingFileListResponse getRecordingsByStatus(
+            RecordingFile.RecordingStatus status, int page, int size) {
+        try {
+            log.info("查询录制文件: status={}, page={}, size=", status, page, size);
+
+            Pageable pageable = PageRequest.of(page, size,
+                    Sort.by(Sort.Direction.DESC, "createdAt"));
+            Page<RecordingFile> recordingPage = recordingFileRepository.findByStatusOrderByCreatedAtDesc(
+                    status, pageable);
+
+            List<RecordingFileResponse> recordings = recordingPage.getContent().stream()
+                    .map(this::convertToResponse)
+                    .collect(Collectors.toList());
+
+            RecordingFileListResponse.PageInfo pageInfo =
+                    RecordingFileListResponse.PageInfo.builder()
+                            .currentPage(page)
+                            .pageSize(size)
+                            .totalElements(recordingPage.getTotalElements())
+                            .totalPages(recordingPage.getTotalPages())
+                            .hasNext(recordingPage.hasNext())
+                            .hasPrevious(recordingPage.hasPrevious())
+                            .build();
+
+            return RecordingFileListResponse.builder()
+                    .recordings(recordings)
+                    .pageInfo(pageInfo)
+                    .build();
+
+        } catch (Exception e) {
+            log.error("查询录制文件异常: status={}, error={}", status, e.getMessage(), e);
+            throw new RuntimeException("查询录制文件失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
      * 根据ID获取录制文件详情
      */
     public RecordingFileResponse getRecordingById(Long id) {

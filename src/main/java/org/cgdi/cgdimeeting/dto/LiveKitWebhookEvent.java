@@ -231,10 +231,24 @@ public class LiveKitWebhookEvent {
 
     /**
      * 获取录制时长（秒）
+     * 优先从 fileResults.duration 获取，如果为空则从 startedAt/endedAt 计算
      */
     public Long getDurationInSeconds() {
         if (egressInfo != null && egressInfo.fileResults != null && egressInfo.fileResults.length > 0) {
-            return egressInfo.fileResults[0].duration;
+            FileResult fileResult = egressInfo.fileResults[0];
+            // 优先使用 duration
+            if (fileResult.duration != null && fileResult.duration > 0) {
+                return fileResult.duration;
+            }
+            // 从 fileResult 的 startedAt/endedAt 计算
+            if (fileResult.startedAt != null && fileResult.endedAt != null) {
+                // LiveKit 时间戳是纳秒级别
+                return (fileResult.endedAt - fileResult.startedAt) / 1000000000L;
+            }
+        }
+        // 从 egressInfo 的 startedAt/endedAt 计算
+        if (egressInfo != null && egressInfo.startedAt != null && egressInfo.endedAt != null) {
+            return (egressInfo.endedAt - egressInfo.startedAt) / 1000000000L;
         }
         return null;
     }
@@ -271,10 +285,19 @@ public class LiveKitWebhookEvent {
 
     /**
      * 获取文件位置
+     * 优先从 fileResults.location 获取，如果为空则从 filename 构建
      */
     public String getFileLocation() {
         if (egressInfo != null && egressInfo.fileResults != null && egressInfo.fileResults.length > 0) {
-            return egressInfo.fileResults[0].location;
+            FileResult fileResult = egressInfo.fileResults[0];
+            // 优先使用 location
+            if (fileResult.location != null && !fileResult.location.isEmpty()) {
+                return fileResult.location;
+            }
+            // 如果 location 为空，从 filename 构建（filename 通常是完整路径）
+            if (fileResult.filename != null && !fileResult.filename.isEmpty()) {
+                return fileResult.filename;
+            }
         }
         return null;
     }

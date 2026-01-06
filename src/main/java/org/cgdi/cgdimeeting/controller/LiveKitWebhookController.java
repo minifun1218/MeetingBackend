@@ -44,36 +44,56 @@ public class LiveKitWebhookController {
             try {
                 LiveKitWebhookEvent webhookEvent = objectMapper.readValue(rawPayload, LiveKitWebhookEvent.class);
 
-                String egressId = webhookEvent.getEgressInfo() != null ? webhookEvent.getEgressInfo().getEgressId() : "unknown";
-                String roomName = webhookEvent.getEgressInfo() != null ? webhookEvent.getEgressInfo().getRoomName() : "unknown";
-                String status = webhookEvent.getEgressInfo() != null ? webhookEvent.getEgressInfo().getStatus() : "unknown";
-                String error = webhookEvent.getEgressInfo() != null ? webhookEvent.getEgressInfo().getError() : null;
+                // 安全地获取 egressInfo，避免 NPE
+                String egressId = "unknown";
+                String roomName = "unknown";
+                String status = "unknown";
+                String error = null;
+
+                if (webhookEvent.getEgressInfo() != null) {
+                    egressId = webhookEvent.getEgressInfo().getEgressId() != null ?
+                            webhookEvent.getEgressInfo().getEgressId() : "unknown";
+                    roomName = webhookEvent.getEgressInfo().getRoomName() != null ?
+                            webhookEvent.getEgressInfo().getRoomName() : "unknown";
+                    status = webhookEvent.getEgressInfo().getStatus() != null ?
+                            webhookEvent.getEgressInfo().getStatus() : "unknown";
+                    error = webhookEvent.getEgressInfo().getError();
+
+                    log.info("[{}] EgressInfo: egressId={}, roomName={}, status={}",
+                            requestId, egressId, roomName, status);
+                } else {
+                    log.debug("[{}] Webhook 事件中没有 egressInfo，这是非录制事件: event={}",
+                            requestId, webhookEvent.getEvent());
+                }
 
                 log.info("[{}] 解析成功: event={}, egressId={}, status={}, error={}",
                         requestId, webhookEvent.getEvent(), egressId, status, error);
 
-                // 转发到主 webhook 处理器
+                // 只处理录制相关事件
                 if (webhookEvent.isRecordingEvent()) {
                     // 根据状态判断事件类型
                     String eventType = determineEventType(webhookEvent.getEvent(), status);
 
-                    eventPublisher.publishGenericRecordingEvent(
-                            eventType,
-                            egressId,
-                            roomName,
-                            rawPayload
-                    );
-
-                    log.info("[{}] 事件已发布到消息队列: eventType={}, egressId={}",
-                            requestId, eventType, egressId);
+                    // 对于录制完成事件，直接创建完整的 RecordingCompletedEvent
+                    if ("RECORDING_COMPLETED".equals(eventType) || "RECORDING_FAILED".equals(eventType)) {
+                        org.cgdi.cgdimeeting.dto.RecordingCompletedEvent recordingEvent =
+                                org.cgdi.cgdimeeting.dto.RecordingCompletedEvent.fromLiveKitWebhook(webhookEvent, rawPayload);
+                        eventPublisher.publishRecordingCompletedEvent(recordingEvent);
+                        log.info("[{}] 录制完成事件已发布: eventType={}, egressId={}, fileName={}, fileSize={}",
+                                requestId, eventType, egressId,
+                                recordingEvent.getFileName(), recordingEvent.getFileSize());
+                    } else {
+                        // 其他录制事件使用通用方式发布
+                        eventPublisher.publishGenericRecordingEvent(eventType, egressId, roomName, rawPayload);
+                        log.info("[{}] 事件已发布到消息队列: eventType={}, egressId={}",
+                                requestId, eventType, egressId);
+                    }
                 }
+                // 非录制事件不处理，直接忽略
 
             } catch (Exception parseError) {
-                log.warn("[{}] 无法解析为 LiveKitWebhookEvent，作为原始数据处理: error={}",
-                        requestId, parseError.getMessage());
-
-                // 作为通用事件发布
-                eventPublisher.publishGenericRecordingEvent("RAW_WEBHOOK", "unknown", "unknown", rawPayload);
+                log.warn("[{}] 解析 LiveKitWebhookEvent 异常: error={}", requestId, parseError.getMessage());
+                // 非录制事件解析失败时不发布到队列，避免产生无效消息
             }
 
             long processingTime = System.currentTimeMillis() - startTime;

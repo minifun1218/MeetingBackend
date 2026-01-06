@@ -101,7 +101,7 @@ CREATE TABLE `recording_files`  (
   `room_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '房间名称',
   `user_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '录制发起用户ID',
   `user_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '录制发起用户名',
-  `status` enum('STARTING','ACTIVE','ENDING','COMPLETE','FAILED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'STARTING' COMMENT '录制状态',
+  `status` enum('STARTING','RECORDING','COMPLETED','FAILED','PROCESSING','READY','DELETED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'STARTING' COMMENT '录制状态',
   `file_name` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '录制文件名',
   `file_path` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '文件存储路径',
   `file_size` bigint NULL DEFAULT NULL COMMENT '文件大小(字节)',

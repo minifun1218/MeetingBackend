@@ -107,14 +107,18 @@ public class RecordingCompletedEvent {
      * 创建录制完成事件
      */
     public static RecordingCompletedEvent fromLiveKitWebhook(LiveKitWebhookEvent webhook, String originalData) {
-        boolean isSuccessful = "EGRESS_COMPLETE".equals(webhook.getEgressInfo().getStatus()) ||
-                "COMPLETE".equals(webhook.getEgressInfo().getStatus());
+        String status = webhook.getEgressInfo().getStatus();
+        boolean isSuccessful = "EGRESS_COMPLETE".equals(status) || "COMPLETE".equals(status);
+
+        // 根据状态确定事件类型
+        String eventType = isSuccessful ? "RECORDING_COMPLETED" : "RECORDING_FAILED";
+
         return RecordingCompletedEvent.builder()
-                .eventType("RECORDING_COMPLETED")
+                .eventType(eventType)
                 .egressId(webhook.getEgressInfo().getEgressId())
                 .roomName(webhook.getEgressInfo().getRoomName())
                 .roomId(webhook.getEgressInfo().getRoomId())
-                .status(webhook.getEgressInfo().getStatus())
+                .status(status)
                 .fileName(webhook.getFileName())
                 .fileLocation(webhook.getFileLocation())
                 .fileSize(webhook.getFileSize())

@@ -44,6 +44,9 @@ cd stress-test
 # Install dependencies (first time only)
 npm install
 
+# Prepare test data
+npm run prepare-data
+
 # Run full stress test suite
 npm test
 
@@ -53,11 +56,23 @@ npm run test:api
 # Run WebSocket tests only
 npm run test:websocket
 
+# Run JMeter tests only
+npm run test:jmeter
+
 # Quick test (low concurrency, short duration)
 npm run test:quick
 
 # Heavy load test (high concurrency, long duration)
 npm run test:heavy
+
+# Cleanup test data
+npm run cleanup-data
+
+# Validate test data
+npm run validate-data
+
+# Monitor system resources during tests
+npm run monitor
 ```
 
 ### Database Setup
@@ -222,7 +237,11 @@ Located in `stress-test/` directory:
 - `run-stress-test.js` - Main test runner
 - `utils/test-data-manager.js` - Test data preparation/cleanup
 - `utils/system-monitor.js` - Performance metrics collection
+- `websocket-stress-test.js` - WebSocket-specific tests
+- `meeting-api-test.yml` - Artillery API test configuration
 - Reports generated in `reports/` directory
+
+**Node.js Requirement**: Requires Node.js >= 16.0.0
 
 ## Service Dependencies
 
@@ -233,6 +252,8 @@ Before running the application, ensure these services are running:
 - RabbitMQ (ports 5672, 15672)
 - MinIO (ports 9000, 9001) - Optional, can use Aliyun OSS
 - LiveKit Server (default: http://10.0.81.216:7880)
+
+**Note**: The default LiveKit server URL in application.yml is configured for a local/development environment at `http://10.0.81.216:7880`. Update this value for your deployment environment.
 
 ## API Endpoints Reference
 

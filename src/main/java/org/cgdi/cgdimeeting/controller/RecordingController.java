@@ -173,42 +173,39 @@ public class RecordingController {
 
     /**
      * 搜索录制文件
+     * 默认查询 COMPLETED 状态的录制文件
      */
     @GetMapping("/search")
     public ResponseEntity<RecordingFileListResponse> searchRecordings(
             @RequestParam(required = false) String roomName,
             @RequestParam(required = false) String userId,
             @RequestParam(required = false) String userName,
-            @RequestParam(required = false) String status,
+            @RequestParam(required = false, defaultValue = "COMPLETED") String status,
             @RequestParam(required = false) String fileName,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "页码不能小于0") int page,
             @RequestParam(defaultValue = "20") @Min(value = 1, message = "页面大小不能小于1") int size) {
 
         try {
-            log.info("搜索录制文件: roomName={}, userId={}, userName={}, status={}, fileName={}, page={}, size={}",
-                    roomName, userId, userName, status, fileName, page, size);
+            log.info("搜索录制文件: roomName={}, userId={}, status={}, page={}, size={}",
+                    roomName, userId, status, page, size);
 
             RecordingFileListResponse response;
+
+            // 解析状态参数
+            org.cgdi.cgdimeeting.entity.RecordingFile.RecordingStatus recordingStatus;
+            try {
+                recordingStatus = org.cgdi.cgdimeeting.entity.RecordingFile.RecordingStatus.valueOf(status.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                recordingStatus = org.cgdi.cgdimeeting.entity.RecordingFile.RecordingStatus.COMPLETED;
+            }
 
             if (roomName != null && !roomName.trim().isEmpty()) {
                 response = recordingService.getRecordingsByRoom(roomName.trim(), page, size);
             } else if (userId != null && !userId.trim().isEmpty()) {
                 response = recordingService.getRecordingsByUser(userId.trim(), page, size);
             } else {
-                // 无条件时返回空结果
-                RecordingFileListResponse.PageInfo pageInfo = RecordingFileListResponse.PageInfo.builder()
-                        .totalElements(0L)
-                        .totalPages(0)
-                        .currentPage(page)
-                        .pageSize(size)
-                        .hasNext(false)
-                        .hasPrevious(false)
-                        .build();
-
-                response = RecordingFileListResponse.builder()
-                        .recordings(java.util.Collections.emptyList())
-                        .pageInfo(pageInfo)
-                        .build();
+                // 默认按状态查询（默认 COMPLETED）
+                response = recordingService.getRecordingsByStatus(recordingStatus, page, size);
             }
 
             log.info("录制文件搜索完成: totalElements={}", response.getTotalElements());
