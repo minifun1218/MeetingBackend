@@ -22,7 +22,7 @@ spring:
   # Redis配置
   data:
     redis:
-      host: 10.0.81.216
+      host: 192.168.1.3
       port: 6379
       password: 
       database: 0
@@ -39,7 +39,7 @@ spring:
       
   # RabbitMQ配置
   rabbitmq:
-    host: 10.0.81.216
+    host: 192.168.1.3
     port: 5672
     username: admin
     password: Admin!123
@@ -55,7 +55,7 @@ spring:
 
 # MinIO配置
 minio:
-  endpoint: http://10.0.81.216:9000
+  endpoint: http://192.168.1.3:9000
   username: admin
   password: admin123
   bucket-name: livekit-recordings
@@ -108,10 +108,19 @@ logging:
     
 # LiveKit配置
 livekit:
-  server-url: http://10.0.81.216:7880
+  server-url: http://192.168.1.3:7880
   api-key: APIGuwnsyPFX466
   api-secret: HfNiEcn4mCYSEjYXqXb4fsMcp6qxZCu5tZZF2ff07F4D
   token-ttl: 360000
+
+# JWT配置
+jwt:
+  secret: zhck-meeting-secret-key-2024-must-be-at-least-256-bits-long
+  expiration: 86400000  # 24小时（毫秒）
+
+# 密码加密配置
+crypto:
+  secret-key: zhck-meeting-secret-key-2024  # 前端加密密码使用的密钥，必须与前端一致
 
 # 自定义配置
 cgdi:
